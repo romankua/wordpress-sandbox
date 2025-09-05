@@ -1,0 +1,4 @@
+nginx/certs/*
+!nginx/certs/.gitkeep
+*.env
+wp-content

@@ -1,0 +1,78 @@
+services:
+  nginx:
+    container_name: ${CONTAINER_GROUP}-nginx
+    image: nginx:latest
+    restart: unless-stopped
+    env_file: .env
+    environment:
+      SERVER_NAME: ${SERVER_NAME}
+    ports:
+      - "80:80"
+      - "443:443"
+    volumes:
+      - wordpress:/var/www/html
+      - ./nginx/conf:/etc/nginx/conf.d:rw
+      - ./nginx/certs:/etc/nginx/certs
+      - ./wp-content:/var/www/html/wp-content:rw
+    networks:
+      - internal
+
+  database:
+    container_name: ${CONTAINER_GROUP}-database
+    image: mariadb:11.8.3
+    restart: unless-stopped
+    env_file: .env
+    environment:
+      MYSQL_DATABASE: ${DATABASE_NAME}
+      MYSQL_PASSWORD: ${DATABASE_PASSWORD}
+      MYSQL_ROOT_PASSWORD: ${DATABASE_ROOT_PASSWORD}
+      MYSQL_USER: ${DATABASE_USER}
+    healthcheck:
+      test: [ "CMD", "mysqladmin" ,"ping", "-h", "localhost", "-u", "root", "-p$$DATABASE_ROOT_PASSWORD" ]
+      timeout: 20s
+      retries: 10
+    ports:
+      - "3306:3306"
+    volumes:
+      - dbdata:/var/lib/mysql
+    networks:
+      - internal
+
+  phpmyadmin:
+    container_name: ${CONTAINER_GROUP}-phpmyadmin
+    image: phpmyadmin/phpmyadmin
+    env_file: .env
+    environment:
+      PMA_HOST: database
+      PMA_PORT: 3306
+      MYSQL_ROOT_PASSWORD: "${DATABASE_ROOT_PASSWORD}"
+    ports:
+      - "8081:80"
+    networks:
+      - internal
+
+  wordpress:
+    depends_on:
+      - database
+    container_name: ${CONTAINER_GROUP}-wordpress
+    image: wordpress:6.8.2-fpm-alpine
+    restart: unless-stopped
+    env_file: .env
+    environment:
+      WORDPRESS_DB_HOST: database:3306
+      WORDPRESS_DB_NAME: '${DATABASE_NAME}'
+      WORDPRESS_DB_USER: '${DATABASE_USER}'
+      WORDPRESS_DB_PASSWORD: '${DATABASE_PASSWORD}'
+    volumes:
+      - wordpress:/var/www/html
+      - ./wp-content:/var/www/html/wp-content:rw
+    networks:
+      - internal
+
+volumes:
+  dbdata:
+  wordpress:
+
+networks:
+  internal:
+    driver: bridge
